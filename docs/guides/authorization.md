@@ -192,6 +192,14 @@ viewer, and a global role holds the same role in every atespace. So
 | `GetAtespaceAccessPolicy` | `can_get_access_policy`, the atespace | Atespace viewer |
 | `CreateAtespaceAccessPolicy`, `UpdateAtespaceAccessPolicy`, `DeleteAtespaceAccessPolicy` | `can_create_access_policy` / `can_update_access_policy` / `can_delete_access_policy`, the atespace | Atespace owner |
 
+### Configurations
+
+| RPC | Permission, on | Allowed for |
+|---|---|---|
+| `GetConfiguration`, `QueryConfigurationHistory` | `can_list_configurations`, the atespace | Atespace viewer |
+| `ListConfigurations` | `can_list_configurations`, the requested atespace or global | Viewer in that scope |
+| `CreateConfiguration`, `UpdateConfiguration`, `DeleteConfiguration` | `can_manage_configurations`, the atespace | Atespace editor |
+
 ### Actor templates and actors
 
 | RPC | Permission, on | Allowed for |

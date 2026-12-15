@@ -118,6 +118,7 @@ func NewRPCService(
 // serviceStore enumerates the exact storage methods needed by
 // the control API and nothing more.
 type serviceStore interface {
+	Configurations() store.ConfigurationStore
 	CreateActor(ctx context.Context, actor *ateapi.Actor) (*ateapi.Actor, error)
 	GetActor(ctx context.Context, actorRef resources.ActorRef) (*ateapi.Actor, error)
 	UpdateActor(ctx context.Context, actorRef resources.ActorRef, precondition store.Precondition, mutate func(toUpdate *ateapi.Actor) error) (*ateapi.Actor, error)
@@ -203,3 +204,5 @@ func newServiceImpl(
 func (s *ServiceImpl) AcquireLease(ctx context.Context, key string) (*store.Lease, error) {
 	return s.store.AcquireLease(ctx, key)
 }
+
+func (s *ServiceImpl) Configurations() store.ConfigurationStore { return s.store.Configurations() }

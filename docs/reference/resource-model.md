@@ -44,6 +44,7 @@ Global
 │   ├── ActorTemplate
 │   ├── Actor
 │   │   └── EgressPolicy "default" subresource (singleton)
+│   ├── Configuration
 │   ├── Tag
 │   └── ExternalVolume
 │       └── ReferencePolicy "default" subresource (singleton)
@@ -60,6 +61,7 @@ Global
 | `Atespace` | Global | 0..N | Clients |
 | `ActorTemplate` | Atespace | 0..N | Clients |
 | `Actor` | Atespace | 0..N | Clients |
+| `Configuration` | Atespace | 0..N | Clients |
 | `Tag` | Atespace | 0..N | Clients |
 | `ExternalVolume` | Atespace | 0..N | Substrate |
 | `CsiDriver` | Global | 0..N | Clients |
@@ -103,6 +105,7 @@ classDiagram
         class ActorTemplate
         class Actor
         class EgressPolicy
+        class Configuration
         class Tag
         class ExternalVolume
         class ReferencePolicy
@@ -115,6 +118,7 @@ classDiagram
     Atespace "1" *-- "0..1" AtespaceAccessPolicy
     Atespace "1" o-- "*" ActorTemplate
     Atespace "1" o-- "*" Actor
+    Atespace "1" o-- "*" Configuration
     Atespace "1" o-- "*" Tag
     Atespace "1" o-- "*" ExternalVolume
     Actor "1" *-- "0..1" EgressPolicy

@@ -266,6 +266,20 @@ user-controlled reverse proxy or policy enforcement point that authenticates to
 authenticated request context rather than forwarding values supplied by an
 untrusted caller.
 
+### Configurations
+
+Enable the `ActorConfiguration` preview and opt in on the client to publish
+named settings with `CreateConfiguration`. Supply 1 to 16 UTF-8 entries
+with up to 16 KiB of values in total. Use only non-sensitive data.
+Editors write configurations and viewers can read them.
+
+`UpdateConfiguration` replaces the data using the UID and version returned
+by `GetConfiguration`. `ListConfigurations` returns up to 200 current configurations per page, including data.
+`DeleteConfiguration` removes the name and keeps the revisions. Reusing
+the name creates a distinct UID. Use `QueryConfigurationHistory` with the
+original name and UID to page through versions or supply a version to
+read that revision. A recreated atespace cannot read the old history.
+
 ### SystemInfo Volumes
 
 To deliver identity information, including credentials, to a running actor, you can use a SystemInfo volume. Define it in `volumes`, and mount it into each container that needs it.

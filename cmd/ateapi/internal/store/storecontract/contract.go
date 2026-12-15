@@ -332,6 +332,7 @@ func testMarkForDeletion[R any, T resourceMessage](t *testing.T, c markForDeleti
 // notifications is not covered here; see atepg's own test file for that.
 func RunContractTests(t *testing.T, setup func(t *testing.T) store.Interface) {
 	runActorContractTests(t, setup)
+	t.Run("Configuration", func(t *testing.T) { testConfiguration(t, setup(t)) })
 	runEgressPolicyContractTests(t, setup)
 	runWorkerContractTests(t, setup)
 	runWorkerAssignmentContractTests(t, setup)

@@ -51,6 +51,8 @@ const (
 
 	RelationCanCreateAtespace       = "can_create_atespace"
 	RelationCanListAtespaces        = "can_list_atespaces"
+	RelationCanListConfigurations   = "can_list_configurations"
+	RelationCanManageConfigurations = "can_manage_configurations"
 	RelationCanCreateActor          = "can_create_actor"
 	RelationCanListActors           = "can_list_actors"
 	RelationCanCreateActorTemplate  = "can_create_actor_template"
