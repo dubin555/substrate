@@ -306,10 +306,16 @@ func TestReconcileAssignments_KeepsActorReboundSinceList(t *testing.T) {
 		}
 		// As finalizeRunning does, the Actor records the epoch of the
 		// process it was restored on.
-		if _, err := persistence.BindActorToWorker(ctx, apiWorkerName, newAPIAssignment(bound.GetMetadata().GetUid()), nil, apiActorRef, store.PreconditionFrom(released), func(a *ateapi.Actor) error {
-			a.Status.WorkerAssignment = previous
-			a.Status.WorkerAssignment.WorkerEpoch = 2
-			return nil
+		if _, err := persistence.BindActorToWorker(ctx, store.BindRequest{
+			WorkerName:   apiWorkerName,
+			Assignment:   newAPIAssignment(bound.GetMetadata().GetUid()),
+			Actor:        apiActorRef,
+			Precondition: store.PreconditionFrom(released),
+			Mutate: func(a *ateapi.Actor) error {
+				a.Status.WorkerAssignment = previous
+				a.Status.WorkerAssignment.WorkerEpoch = 2
+				return nil
+			},
 		}); err != nil {
 			t.Fatalf("BindActorToWorker() failed: %v", err)
 		}

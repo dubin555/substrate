@@ -69,6 +69,16 @@ var (
 	ErrPreconditionRequired = errors.New("persistence: precondition required")
 )
 
+// BindRequest describes the worker assignment and the corresponding actor update.
+type BindRequest struct {
+	WorkerName   string
+	Assignment   *ateapi.ActorAssignment
+	Actor        resources.ActorRef
+	Precondition Precondition
+	Admit        func(*ateapi.Worker) error
+	Mutate       func(*ateapi.Actor) error
+}
+
 // Interface defines the contract for the persistence layer storing actor state.
 type Interface interface {
 	// Stores a new actor in suspended state and returns the stored resource with
@@ -402,7 +412,7 @@ type Interface interface {
 	// ErrWorkerNotFound if the Worker is gone, ErrNotFound if the Actor is, and
 	// ErrUIDConflict/ErrVersionConflict if precondition fails. Binding an Actor
 	// that is already bound is an error. Any error leaves both unchanged.
-	BindActorToWorker(ctx context.Context, workerName string, assignment *ateapi.ActorAssignment, admit func(*ateapi.Worker) error, actorRef resources.ActorRef, precondition Precondition, mutate func(toUpdate *ateapi.Actor) error) (*ateapi.Actor, error)
+	BindActorToWorker(ctx context.Context, req BindRequest) (*ateapi.Actor, error)
 
 	// UpdateActorAndRelease applies mutate to the Actor as UpdateActor does
 	// and, in the same transaction, removes the assignment of the Actor

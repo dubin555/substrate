@@ -71,7 +71,8 @@ func saveWorker(ctx context.Context, tx pgx.Tx, worker *ateapi.Worker) error {
 	return nil
 }
 
-func (p *Persistence) BindActorToWorker(ctx context.Context, workerName string, assignment *ateapi.ActorAssignment, admit func(*ateapi.Worker) error, actorRef resources.ActorRef, precondition store.Precondition, mutate func(*ateapi.Actor) error) (*ateapi.Actor, error) {
+func (p *Persistence) BindActorToWorker(ctx context.Context, req store.BindRequest) (*ateapi.Actor, error) {
+	workerName, assignment, precondition := req.WorkerName, req.Assignment, req.Precondition
 	actorUID := assignment.GetActorUid()
 	if actorUID == "" {
 		return nil, fmt.Errorf("binding an assignment with no actor_uid to worker %s", workerName)
@@ -105,14 +106,14 @@ func (p *Persistence) BindActorToWorker(ctx context.Context, workerName string, 
 		}
 
 		// The row lock holds the answer until commit.
-		if admit != nil {
-			if err := admit(worker); err != nil {
+		if req.Admit != nil {
+			if err := req.Admit(worker); err != nil {
 				return nil, err
 			}
 		}
 		// The Actor's version check settles concurrent binds of it: every bind
 		// updates the Actor, so all but the first fail it.
-		if updated, err = updateActor(ctx, tx, actorRef, precondition, mutate, false); err != nil {
+		if updated, err = updateActor(ctx, tx, req.Actor, precondition, req.Mutate, false); err != nil {
 			return nil, err
 		}
 		if _, err := tx.Exec(ctx, `

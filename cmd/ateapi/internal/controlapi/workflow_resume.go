@@ -536,12 +536,19 @@ func (w *ActorWorkflow) assignWorkerAttempt(ctx context.Context, actorRef resour
 	// The Actor is updated in the bind's transaction, so a bind whose Actor
 	// changed since it was read fails the precondition and leaves no
 	// assignment behind.
-	storedActor, err := w.store.BindActorToWorker(ctx, assignedWorker.GetMetadata().GetName(), assignment, admit, actorRef, store.PreconditionFrom(actor), func(toUpdate *ateapi.Actor) error {
-		newAssignment := workerAssignmentFrom(bound, snapRuntime)
-		toUpdate.Status.State = ateapi.ActorState_ACTOR_STATE_RESUMING
-		toUpdate.Status.WorkerAssignment = newAssignment
-		toUpdate.Status.AssignedNode = newAssignment.GetNodeName()
-		return nil
+	storedActor, err := w.store.BindActorToWorker(ctx, store.BindRequest{
+		WorkerName:   assignedWorker.GetMetadata().GetName(),
+		Assignment:   assignment,
+		Admit:        admit,
+		Actor:        actorRef,
+		Precondition: store.PreconditionFrom(actor),
+		Mutate: func(toUpdate *ateapi.Actor) error {
+			newAssignment := workerAssignmentFrom(bound, snapRuntime)
+			toUpdate.Status.State = ateapi.ActorState_ACTOR_STATE_RESUMING
+			toUpdate.Status.WorkerAssignment = newAssignment
+			toUpdate.Status.AssignedNode = newAssignment.GetNodeName()
+			return nil
+		},
 	})
 	if err != nil {
 		if errors.Is(err, store.ErrWorkerNotFound) {
@@ -688,6 +695,18 @@ func snapshotToResume(status *ateapi.ActorStatus) *ateapi.Snapshot {
 // snapshot's files even for a volumes-only restore.
 func snapshotSandboxClass(actor *ateapi.Actor) string {
 	return snapshotToResume(actor.GetStatus()).GetSandboxRuntime().GetSandboxClass()
+}
+
+// restoreMode chooses the highest compatible fidelity for a worker assignment.
+// The second return value names the runtime that forced a rootfs fallback.
+func restoreMode(snap *ateapi.Snapshot, tmpl *ateapi.ActorTemplate, runtime *ateapi.ActorSandboxRuntime) (ateapi.SnapshotFidelity, *ateapi.ActorSandboxRuntime) {
+	if templateReplaced(snap, tmpl) {
+		return ateapi.SnapshotFidelity_SNAPSHOT_FIDELITY_VOLUMES, nil
+	}
+	if required := requiredSnapshotRuntime(snap, tmpl); required != nil && !hardware.Matches(runtime, required) {
+		return ateapi.SnapshotFidelity_SNAPSHOT_FIDELITY_ROOTFS, required
+	}
+	return snap.GetFidelity(), nil
 }
 
 // requiredSnapshotRuntime returns the ActorSandboxRuntime stamped on snap, the
@@ -849,20 +868,11 @@ func (w *ActorWorkflow) ensureAteletRestored(ctx context.Context, actorRef resou
 		tele.SnapshotKind = ateattr.SnapshotKindLocal
 	}
 
-	// Exclusive by construction: requiredSnapshotRuntime returns nil when the
-	// template changed, so runtimeIncompatible is false when templateReplaced
-	// is true.
-	requiredRuntime := requiredSnapshotRuntime(snap, actorTemplate)
-	runtimeIncompatible := requiredRuntime != nil && !hardware.Matches(assignment.GetSandboxRuntime(), requiredRuntime)
-
-	fidelity := fidelityToAtelet(snap.GetFidelity())
-	switch {
-	case templateReplaced(snap, actorTemplate):
-		fidelity = ateletpb.SnapshotFidelity_SNAPSHOT_FIDELITY_VOLUMES
-	case runtimeIncompatible:
-		logRuntimeFallback(ctx, actorRef, assignment, requiredRuntime)
-		fidelity = ateletpb.SnapshotFidelity_SNAPSHOT_FIDELITY_ROOTFS
+	mode, incompatible := restoreMode(snap, actorTemplate, assignment.GetSandboxRuntime())
+	if incompatible != nil {
+		logRuntimeFallback(ctx, actorRef, assignment, incompatible)
 	}
+	fidelity := fidelityToAtelet(mode)
 	tele.WireFidelity = ateattr.SnapshotFidelityValue(fidelity)
 	req := &ateletpb.RestoreRequest{
 		ActivationUid:         activationUID,

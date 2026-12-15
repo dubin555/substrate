@@ -2827,7 +2827,13 @@ func runWorkerAssignmentContractTests(t *testing.T, setup func(t *testing.T) sto
 		if err != nil {
 			return err
 		}
-		_, err = s.BindActorToWorker(ctx, workerName, assignment, admit, ref, store.PreconditionFrom(actor), nil)
+		_, err = s.BindActorToWorker(ctx, store.BindRequest{
+			WorkerName:   workerName,
+			Assignment:   assignment,
+			Admit:        admit,
+			Actor:        ref,
+			Precondition: store.PreconditionFrom(actor),
+		})
 		return err
 	}
 
@@ -3099,7 +3105,12 @@ func runWorkerAssignmentContractTests(t *testing.T, setup func(t *testing.T) sto
 				defer wg.Done()
 				start.Wait()
 				// Both claims read the same Actor, as two replicas would.
-				_, err := s.BindActorToWorker(ctx, name, proto.CloneOf(assignment), nil, resources.ActorRefFromActor(actor), store.PreconditionFrom(actor), nil)
+				_, err := s.BindActorToWorker(ctx, store.BindRequest{
+					WorkerName:   name,
+					Assignment:   proto.CloneOf(assignment),
+					Actor:        resources.ActorRefFromActor(actor),
+					Precondition: store.PreconditionFrom(actor),
+				})
 				won[i] = err == nil
 			}()
 		}
@@ -3157,7 +3168,12 @@ func runWorkerAssignmentContractTests(t *testing.T, setup func(t *testing.T) sto
 			t.Fatalf("DeleteActor failed: %v", err)
 		}
 
-		_, err = s.BindActorToWorker(ctx, testWorkerName, assignment, nil, ref, store.PreconditionFrom(actor), nil)
+		_, err = s.BindActorToWorker(ctx, store.BindRequest{
+			WorkerName:   testWorkerName,
+			Assignment:   assignment,
+			Actor:        ref,
+			Precondition: store.PreconditionFrom(actor),
+		})
 		if !errors.Is(err, store.ErrNotFound) {
 			t.Fatalf("BindActorToWorker of a deleted actor = %v, want ErrNotFound", err)
 		}
@@ -3188,9 +3204,15 @@ func runWorkerAssignmentContractTests(t *testing.T, setup func(t *testing.T) sto
 			{"guarding on only a version", store.Precondition{Version: actor.GetMetadata().GetVersion()}},
 		} {
 			t.Run(tt.name, func(t *testing.T) {
-				_, err := s.BindActorToWorker(ctx, testWorkerName, assignment, nil, ref, tt.precondition, func(*ateapi.Actor) error {
-					t.Error("mutate ran for a blind write")
-					return nil
+				_, err := s.BindActorToWorker(ctx, store.BindRequest{
+					WorkerName:   testWorkerName,
+					Assignment:   assignment,
+					Actor:        ref,
+					Precondition: tt.precondition,
+					Mutate: func(*ateapi.Actor) error {
+						t.Error("mutate ran for a blind write")
+						return nil
+					},
 				})
 				if !errors.Is(err, store.ErrPreconditionRequired) {
 					t.Errorf("BindActorToWorker error = %v, want one matching store.ErrPreconditionRequired", err)
@@ -3291,9 +3313,15 @@ func runWorkerAssignmentContractTests(t *testing.T, setup func(t *testing.T) sto
 			t.Fatalf("UpdateActor failed: %v", err)
 		}
 
-		_, err = s.BindActorToWorker(ctx, testWorkerName, assignment, nil, ref, store.PreconditionFrom(stale), func(a *ateapi.Actor) error {
-			a.Status.State = ateapi.ActorState_ACTOR_STATE_RESUMING
-			return nil
+		_, err = s.BindActorToWorker(ctx, store.BindRequest{
+			WorkerName:   testWorkerName,
+			Assignment:   assignment,
+			Actor:        ref,
+			Precondition: store.PreconditionFrom(stale),
+			Mutate: func(a *ateapi.Actor) error {
+				a.Status.State = ateapi.ActorState_ACTOR_STATE_RESUMING
+				return nil
+			},
 		})
 		if !errors.Is(err, store.ErrVersionConflict) {
 			t.Fatalf("BindActorToWorker under a stale precondition = %v, want ErrVersionConflict", err)
@@ -3330,9 +3358,15 @@ func runWorkerAssignmentContractTests(t *testing.T, setup func(t *testing.T) sto
 		if err != nil {
 			t.Fatalf("GetActor failed: %v", err)
 		}
-		updated, err := s.BindActorToWorker(ctx, testWorkerName, assignment, nil, ref, store.PreconditionFrom(actor), func(a *ateapi.Actor) error {
-			a.Status.State = ateapi.ActorState_ACTOR_STATE_RESUMING
-			return nil
+		updated, err := s.BindActorToWorker(ctx, store.BindRequest{
+			WorkerName:   testWorkerName,
+			Assignment:   assignment,
+			Actor:        ref,
+			Precondition: store.PreconditionFrom(actor),
+			Mutate: func(a *ateapi.Actor) error {
+				a.Status.State = ateapi.ActorState_ACTOR_STATE_RESUMING
+				return nil
+			},
 		})
 		if err != nil {
 			t.Fatalf("BindActorToWorker failed: %v", err)
@@ -3588,9 +3622,15 @@ func runWorkerAssignmentContractTests(t *testing.T, setup func(t *testing.T) sto
 			t.Fatalf("GetActor failed: %v", err)
 		}
 		// DeleteActor reads the Actor's status, so the bind has to set it.
-		bound, err := s.BindActorToWorker(ctx, testWorkerName, assignment, nil, ref, store.PreconditionFrom(actor), func(toUpdate *ateapi.Actor) error {
-			toUpdate.Status.WorkerAssignment = &ateapi.WorkerAssignment{Worker: &ateapi.ObjectRef{Name: testWorkerName}}
-			return nil
+		bound, err := s.BindActorToWorker(ctx, store.BindRequest{
+			WorkerName:   testWorkerName,
+			Assignment:   assignment,
+			Actor:        ref,
+			Precondition: store.PreconditionFrom(actor),
+			Mutate: func(toUpdate *ateapi.Actor) error {
+				toUpdate.Status.WorkerAssignment = &ateapi.WorkerAssignment{Worker: &ateapi.ObjectRef{Name: testWorkerName}}
+				return nil
+			},
 		})
 		if err != nil {
 			t.Fatalf("BindActorToWorker failed: %v", err)
@@ -4829,7 +4869,13 @@ func runUnknownFieldContractTests(t *testing.T, setup func(t *testing.T) store.I
 			requireNoUnknownFields(t, "BindActorToWorker admit input", toAdmit)
 			return nil
 		}
-		if _, err := s.BindActorToWorker(ctx, testWorkerName, assignment, admit, ref, store.PreconditionFrom(actor), nil); err != nil {
+		if _, err := s.BindActorToWorker(ctx, store.BindRequest{
+			WorkerName:   testWorkerName,
+			Assignment:   assignment,
+			Admit:        admit,
+			Actor:        ref,
+			Precondition: store.PreconditionFrom(actor),
+		}); err != nil {
 			t.Fatalf("BindActorToWorker failed: %v", err)
 		}
 

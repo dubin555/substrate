@@ -218,8 +218,9 @@ func validatedWorkerMutation(ctx context.Context, gates *preview.Gates, mutate f
 // BindActorToWorker and UpdateActorAndRelease validate the Actor they write as
 // UpdateActor does. They return the store's errors unmapped, so callers can
 // tell a missing Worker from a missing Actor and retry a version conflict.
-func (s *ServiceImpl) BindActorToWorker(ctx context.Context, workerName string, assignment *ateapi.ActorAssignment, admit func(*ateapi.Worker) error, actorRef resources.ActorRef, precondition store.Precondition, mutate func(*ateapi.Actor) error) (*ateapi.Actor, error) {
-	return s.store.BindActorToWorker(ctx, workerName, assignment, admit, actorRef, precondition, s.validatedActorMutation(ctx, mutate))
+func (s *ServiceImpl) BindActorToWorker(ctx context.Context, req store.BindRequest) (*ateapi.Actor, error) {
+	req.Mutate = s.validatedActorMutation(ctx, req.Mutate)
+	return s.store.BindActorToWorker(ctx, req)
 }
 
 func (s *ServiceImpl) UpdateActorAndRelease(ctx context.Context, actorRef resources.ActorRef, precondition store.Precondition, mutate func(*ateapi.Actor) error) (*ateapi.Actor, error) {

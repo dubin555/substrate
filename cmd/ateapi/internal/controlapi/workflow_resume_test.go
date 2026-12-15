@@ -327,7 +327,7 @@ type bindErrorStore struct {
 	err error
 }
 
-func (s *bindErrorStore) BindActorToWorker(context.Context, string, *ateapi.ActorAssignment, func(*ateapi.Worker) error, resources.ActorRef, store.Precondition, func(*ateapi.Actor) error) (*ateapi.Actor, error) {
+func (s *bindErrorStore) BindActorToWorker(context.Context, store.BindRequest) (*ateapi.Actor, error) {
 	return nil, s.err
 }
 
@@ -608,9 +608,9 @@ func (c *conflictInjectingStore) UpdateActor(ctx context.Context, actorRef resou
 	return c.Interface.UpdateActor(ctx, actorRef, precondition, mutate)
 }
 
-func (c *conflictInjectingStore) BindActorToWorker(ctx context.Context, workerName string, assignment *ateapi.ActorAssignment, admit func(*ateapi.Worker) error, actorRef resources.ActorRef, precondition store.Precondition, mutate func(*ateapi.Actor) error) (*ateapi.Actor, error) {
+func (c *conflictInjectingStore) BindActorToWorker(ctx context.Context, req store.BindRequest) (*ateapi.Actor, error) {
 	c.once.Do(c.inject)
-	return c.Interface.BindActorToWorker(ctx, workerName, assignment, admit, actorRef, precondition, mutate)
+	return c.Interface.BindActorToWorker(ctx, req)
 }
 
 func (c *conflictInjectingStore) UpdateTag(ctx context.Context, tagRef resources.TagRef, precondition store.Precondition, mutate func(*ateapi.Tag) error) (*ateapi.Tag, error) {
@@ -2369,7 +2369,8 @@ type contentionStore struct {
 
 // BindActorToWorker runs admit as the real store does under the Worker's row
 // lock, and returns its refusal unchanged.
-func (s *contentionStore) BindActorToWorker(_ context.Context, workerName string, assignment *ateapi.ActorAssignment, admit func(*ateapi.Worker) error, _ resources.ActorRef, _ store.Precondition, mutate func(*ateapi.Actor) error) (*ateapi.Actor, error) {
+func (s *contentionStore) BindActorToWorker(_ context.Context, req store.BindRequest) (*ateapi.Actor, error) {
+	workerName, admit, assignment, mutate := req.WorkerName, req.Admit, req.Assignment, req.Mutate
 	worker, ok := s.workers[workerName]
 	if !ok {
 		return nil, store.ErrNotFound
