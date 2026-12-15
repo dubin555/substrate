@@ -135,6 +135,45 @@ service Control {
     option (method).resource = "Tag";
   }
 
+  // Create a configuration.
+  rpc CreateConfiguration(CreateConfigurationRequest) returns (Configuration) {
+    option (method) = {
+      resource : "Configuration"
+      preview_gate : {name : "ActorConfiguration"}
+    };
+  }
+
+  // Read the current configuration.
+  rpc GetConfiguration(GetConfigurationRequest) returns (Configuration) {
+    option (method).resource = "Configuration";
+  }
+
+  // Update a configuration.
+  rpc UpdateConfiguration(UpdateConfigurationRequest) returns (Configuration) {
+    option (method) = {
+      resource : "Configuration"
+      preview_gate : {name : "ActorConfiguration"}
+    };
+  }
+
+  // Delete a configuration.
+  rpc DeleteConfiguration(DeleteConfigurationRequest) returns (Configuration) {
+    option (method).resource = "Configuration";
+  }
+
+  // List the current configurations, including their data.
+  rpc ListConfigurations(ListConfigurationsRequest) returns (ListConfigurationsResponse) {
+    option (method).resource = "Configuration";
+  }
+
+  // Read a revision or page through retained version numbers.
+  rpc QueryConfigurationHistory(QueryConfigurationHistoryRequest) returns (QueryConfigurationHistoryResponse) {
+    option (method) = {
+      resource : "Configuration"
+      preview_gate : {name : "ActorConfiguration"}
+    };
+  }
+
   // Get an ExternalVolume.
   rpc GetExternalVolume(GetExternalVolumeRequest) returns (ExternalVolume) {
     option (method).resource = "ExternalVolume";
@@ -4354,4 +4393,96 @@ extend google.protobuf.MethodOptions {
 
 extend google.protobuf.FieldOptions {
   FieldAnnotation field = 50000;
+}
+
+// Configuration holds non-secret settings. Each update creates an immutable revision.
+message Configuration {
+  option (resource) = {
+    scope : SCOPE_ATESPACE
+    plural : "Configurations"
+  };
+
+  // +k8s:required
+  // +k8s:subfield(atespace)=+k8s:required
+  ResourceMetadata metadata = 1;
+
+  // At most 16 KiB of values in total.
+  //
+  // +k8s:required
+  // +k8s:minProperties=1
+  // +k8s:maxProperties=16
+  // +k8s:eachKey=+k8s:minLength=1
+  // +k8s:eachKey=+k8s:maxBytes=64
+  // +k8s:eachVal=+k8s:maxBytes=16384
+  map<string, string> data = 2 [ debug_redact = true ];
+}
+
+// CreateConfigurationRequest is the request for CreateConfiguration.
+message CreateConfigurationRequest {
+  // +k8s:required
+  Configuration configuration = 1;
+}
+
+// GetConfigurationRequest is the request for GetConfiguration.
+message GetConfigurationRequest {
+  // +k8s:required
+  // +k8s:subfield(atespace)=+k8s:required
+  ObjectRef configuration = 1;
+}
+
+// UpdateConfigurationRequest is the request for UpdateConfiguration.
+message UpdateConfigurationRequest {
+  // +k8s:required
+  Configuration configuration = 1;
+}
+
+// DeleteConfigurationRequest is the request for DeleteConfiguration.
+message DeleteConfigurationRequest {
+  // +k8s:required
+  // +k8s:subfield(atespace)=+k8s:required
+  ObjectRef configuration = 1;
+
+  // +k8s:optional
+  DeleteOptions options = 2;
+}
+
+// ListConfigurationsRequest is the request for ListConfigurations.
+message ListConfigurationsRequest {
+  // +k8s:optional
+  // +k8s:format=k8s-short-name
+  string atespace = 1;
+
+  // +k8s:optional
+  ListOptions options = 2;
+}
+
+// ListConfigurationsResponse contains a page of configurations.
+message ListConfigurationsResponse {
+  repeated Configuration configurations = 1;
+
+  string next_page_token = 2;
+}
+
+// Omit version to discover revisions. Supply it to fetch exactly one.
+message QueryConfigurationHistoryRequest {
+  // +k8s:required
+  // +k8s:subfield(atespace)=+k8s:required
+  ObjectRef configuration = 1;
+
+  // +k8s:required
+  // +k8s:format=k8s-uuid
+  string configuration_uid = 2;
+
+  // +k8s:optional
+  // +k8s:minimum=1
+  optional int64 version = 3;
+
+  // +k8s:optional
+  ListOptions options = 4;
+}
+
+message QueryConfigurationHistoryResponse {
+  repeated int64 versions = 1;
+  string next_page_token = 2;
+  Configuration configuration = 3;
 }

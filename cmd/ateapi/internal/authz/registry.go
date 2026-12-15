@@ -202,6 +202,26 @@ func inHandler(how string) rpcRule {
 // names to their permission rules. The interceptor denies any RPC missing
 // from it.
 var defaultRPCPermissions = map[string]rpcRule{
+	// Configurations.
+	ateapi.Control_CreateConfiguration_FullMethodName: rule(checksOf(func(r *ateapi.CreateConfigurationRequest) ([]check, field.ErrorList) {
+		return onAtespace(RelationCanManageConfigurations, r.GetConfiguration().GetMetadata().GetAtespace(), field.NewPath("configuration", "metadata", "atespace"))
+	})),
+	ateapi.Control_GetConfiguration_FullMethodName: rule(checksOf(func(r *ateapi.GetConfigurationRequest) ([]check, field.ErrorList) {
+		return onAtespace(RelationCanListConfigurations, r.GetConfiguration().GetAtespace(), field.NewPath("configuration", "atespace"))
+	})),
+	ateapi.Control_UpdateConfiguration_FullMethodName: rule(checksOf(func(r *ateapi.UpdateConfigurationRequest) ([]check, field.ErrorList) {
+		return onAtespace(RelationCanManageConfigurations, r.GetConfiguration().GetMetadata().GetAtespace(), field.NewPath("configuration", "metadata", "atespace"))
+	})),
+	ateapi.Control_DeleteConfiguration_FullMethodName: rule(checksOf(func(r *ateapi.DeleteConfigurationRequest) ([]check, field.ErrorList) {
+		return onAtespace(RelationCanManageConfigurations, r.GetConfiguration().GetAtespace(), field.NewPath("configuration", "atespace"))
+	})),
+	ateapi.Control_ListConfigurations_FullMethodName: rule(checksOf(func(r *ateapi.ListConfigurationsRequest) ([]check, field.ErrorList) {
+		return onAtespaceOrGlobal(RelationCanListConfigurations, r.GetAtespace(), field.NewPath("atespace"))
+	})),
+	ateapi.Control_QueryConfigurationHistory_FullMethodName: rule(checksOf(func(r *ateapi.QueryConfigurationHistoryRequest) ([]check, field.ErrorList) {
+		return onAtespace(RelationCanListConfigurations, r.GetConfiguration().GetAtespace(), field.NewPath("configuration", "atespace"))
+	})),
+
 	// Atespaces.
 	ateapi.Control_CreateAtespace_FullMethodName: rule(checksOf(func(*ateapi.CreateAtespaceRequest) ([]check, field.ErrorList) {
 		return onGlobal(RelationCanCreateAtespace)

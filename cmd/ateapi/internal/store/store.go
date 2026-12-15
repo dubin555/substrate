@@ -71,6 +71,7 @@ var (
 
 // Interface defines the contract for the persistence layer storing actor state.
 type Interface interface {
+	Configurations() ConfigurationStore
 	// Stores a new actor in suspended state and returns the stored resource with
 	// server-assigned metadata (uid, version, timestamps). The input is not
 	// mutated. Returns ErrAlreadyExists if key is taken, or
