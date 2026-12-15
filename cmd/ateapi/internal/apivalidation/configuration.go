@@ -20,6 +20,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
 	"go.ate.dev/substrate/api/ateapi/v1"
+	"go.ate.dev/substrate/internal/actorconfig"
 	"go.ate.dev/substrate/internal/preview"
 )
 
@@ -45,4 +46,59 @@ func ValidateListConfigurationsRequest(ctx context.Context, gates *preview.Gates
 
 func ValidateQueryConfigurationHistoryRequest(ctx context.Context, gates *preview.Gates, req *ateapi.QueryConfigurationHistoryRequest) field.ErrorList {
 	return Validate_QueryConfigurationHistoryRequest(ctx, MakeCreateOp(ctx, gates), nil, req, nil)
+}
+
+func ValidateConfigureActorRequest(ctx context.Context, gates *preview.Gates, req *ateapi.ConfigureActorRequest) field.ErrorList {
+	return Validate_ConfigureActorRequest(ctx, MakeCreateOp(ctx, gates), nil, req, nil)
+}
+
+func ValidateInspectActorConfigurationRequest(ctx context.Context, gates *preview.Gates, req *ateapi.InspectActorConfigurationRequest) field.ErrorList {
+	return Validate_InspectActorConfigurationRequest(ctx, MakeCreateOp(ctx, gates), nil, req, nil)
+}
+
+func Projection(t *ateapi.ActorTemplate) (string, *ateapi.ActorConfigDataSource) {
+	for _, v := range t.GetVolumes() {
+		for _, d := range v.GetSystemInfo().GetDataSources() {
+			if d.GetActorConfig() != nil {
+				return v.GetName(), d.GetActorConfig()
+			}
+		}
+	}
+	return "", nil
+}
+
+func validateConfigurationTemplate(path *field.Path, t *ateapi.ActorTemplate) field.ErrorList {
+	name, source := Projection(t)
+	if source == nil {
+		return nil
+	}
+	if t.GetSnapshotConfig().GetGoldenSnapshotConfig().GetMode() != ateapi.GoldenSnapshotMode_GOLDEN_SNAPSHOT_MODE_DISABLED {
+		return field.ErrorList{field.Forbidden(path.Child("snapshot_config", "golden_snapshot_config"), "actor configuration requires golden snapshots disabled")}
+	}
+	for _, v := range t.Volumes {
+		sources := v.GetSystemInfo().GetDataSources()
+		for _, d := range sources {
+			if d.GetActorConfig() != nil && (len(sources) != 1 || d.ActorConfig != source) {
+				return field.ErrorList{field.Forbidden(path.Child("volumes"), "use one dedicated actor configuration volume")}
+			}
+		}
+	}
+	files := make(map[string]string, len(source.Items))
+	for _, item := range source.Items {
+		if _, ok := files[item.GetPath()]; ok {
+			return field.ErrorList{field.Duplicate(path.Child("volumes"), item.GetPath())}
+		}
+		files[item.GetPath()] = ""
+	}
+	if err := actorconfig.ValidateFiles(files); err != nil {
+		return field.ErrorList{field.Invalid(path.Child("volumes"), field.OmitValueType{}, err.Error())}
+	}
+	for _, container := range t.Containers {
+		for _, mount := range container.GetVolumeMounts() {
+			if mount.GetName() == name {
+				return nil
+			}
+		}
+	}
+	return field.ErrorList{field.Required(path.Child("containers"), "mount the actor configuration volume")}
 }

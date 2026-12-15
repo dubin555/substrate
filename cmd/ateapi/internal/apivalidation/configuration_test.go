@@ -146,3 +146,68 @@ func TestValidateQueryConfigurationHistoryRequest(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateConfigureActorRequest(t *testing.T) {
+	ref := &ateapi.ObjectRef{Atespace: "team", Name: "actor"}
+	b := &ateapi.ConfigurationBinding{Items: []*ateapi.ConfigurationInput{{Key: "task", Inline: proto.String("")}}}
+	for _, tc := range []struct {
+		name        string
+		bind        *ateapi.ConfigurationBinding
+		clear       *bool
+		gate, valid bool
+	}{
+		{"empty file", b, nil, true, true},
+		{"clear with preview off", nil, proto.Bool(true), false, true},
+		{"bind with preview off", b, nil, false, false},
+		{"missing choice", nil, nil, true, false},
+		{"conflicting choices", b, proto.Bool(true), true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gates := preview.NewForTest(t)
+			if tc.gate {
+				gates = preview.NewForTest(t, string(preview.GateActorConfiguration))
+			}
+			req := &ateapi.ConfigureActorRequest{Actor: ref, Options: &ateapi.ConfigureActorRequest_Options{ActorUid: uuid.NewString()}, Binding: tc.bind, Clear: tc.clear}
+			errs := ValidateConfigureActorRequest(t.Context(), gates, req)
+			if (len(errs) == 0) != tc.valid {
+				t.Fatalf("validation: %v", errs)
+			}
+		})
+	}
+}
+
+func TestValidateInspectActorConfigurationRequest(t *testing.T) {
+	for _, space := range []string{"team", ""} {
+		req := &ateapi.InspectActorConfigurationRequest{Actor: &ateapi.ObjectRef{Atespace: space, Name: "actor"}}
+		errs := ValidateInspectActorConfigurationRequest(t.Context(), preview.NewForTest(t), req)
+		if (len(errs) == 0) != (space != "") {
+			t.Fatalf("atespace %q: %v", space, errs)
+		}
+	}
+}
+
+func TestActorProjectionTemplate(t *testing.T) {
+	gates := preview.NewForTest(t, string(preview.GateActorConfiguration))
+	for _, tc := range []struct {
+		name, path    string
+		golden, valid bool
+	}{
+		{"relative", "a/file", false, true},
+		{"escape", "../file", false, false},
+		{"golden", "file", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tmpl := validActorTemplate()
+			if !tc.golden {
+				tmpl.SnapshotConfig.GoldenSnapshotConfig = &ateapi.GoldenSnapshotConfig{Mode: ateapi.GoldenSnapshotMode_GOLDEN_SNAPSHOT_MODE_DISABLED}
+			}
+			cfg := &ateapi.ActorConfigDataSource{Items: []*ateapi.ActorConfigItem{{Key: "task", Path: tc.path}}}
+			tmpl.Volumes = []*ateapi.Volume{{Name: "input", SystemInfo: &ateapi.SystemInfoVolumeSource{DataSources: []*ateapi.SystemInfoDataSource{{ActorConfig: cfg}}}}}
+			tmpl.Containers[0].VolumeMounts = []*ateapi.VolumeMount{{Name: "input", MountPath: "/settings"}}
+			errs := ValidateCreateActorTemplateRequest(t.Context(), gates, &ateapi.CreateActorTemplateRequest{ActorTemplate: tmpl})
+			if (len(errs) == 0) != tc.valid {
+				t.Fatalf("template validation: %v", errs)
+			}
+		})
+	}
+}

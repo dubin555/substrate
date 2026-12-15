@@ -46,7 +46,7 @@ func Apply(m proto.Message) {
 		applyExternalVolumeDefaults(v)
 	case *ateapi.ExternalVolumeClass:
 		applyExternalVolumeClassDefaults(v)
-	case *ateapi.ReferencePolicy, *ateapi.Configuration:
+	case *ateapi.ReferencePolicy, *ateapi.Configuration, *ateapi.ConfigurationBinding:
 		// ReferencePolicy has no fields with defaults.
 	case *ateapi.Tag:
 		applyTagDefaults(v)

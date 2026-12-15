@@ -2030,7 +2030,7 @@ func TestResumeActor_AteletWireRequest(t *testing.T) {
 			actor, loadedTmpl, err := w.loadActorForResume(ctx, actorRef, store.Precondition{})
 			var tele restoreTelemetry
 			if err == nil {
-				tele, _, _, err = w.ensureAteletRestored(ctx, actorRef, actor, loadedTmpl, nil, nil)
+				tele, _, _, err = w.ensureAteletRestored(ctx, actorRef, actor, loadedTmpl, nil, nil, nil)
 			}
 			if got := apierror.Code(err); got != tt.want.code {
 				t.Fatalf("apierror.Code(err) = %v, want %v (err: %v)", got, tt.want.code, err)

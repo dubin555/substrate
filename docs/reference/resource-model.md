@@ -68,6 +68,10 @@ Global
 | `ExternalVolumeClass` | Global | 0..N | Clients |
 | `Worker` | Global | 0..N | Substrate |
 
+Use `CreateActor` or `ConfigureActor` to supply file contents directly
+or to reference a specific version of a configuration. See
+[configuration files](api-guide.md#bind-configuration-files-to-an-actor).
+
 ## Subresources
 
 | Subresource | Parent | Cardinality | Written by |

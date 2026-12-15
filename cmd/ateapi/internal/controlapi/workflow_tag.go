@@ -20,6 +20,7 @@ import (
 	"fmt"
 
 	"go.ate.dev/substrate/api/ateapi/v1"
+	"go.ate.dev/substrate/cmd/ateapi/internal/apivalidation"
 	"go.ate.dev/substrate/cmd/ateapi/internal/store"
 	"go.ate.dev/substrate/internal/apierror"
 	"go.ate.dev/substrate/internal/preview"
@@ -250,6 +251,9 @@ func (w *ActorWorkflow) loadActorForTag(ctx context.Context, actorRef resources.
 	actorTemplate, err := resolveActorTemplate(ctx, w.store, actor)
 	if err != nil {
 		return nil, nil, err
+	}
+	if _, src := apivalidation.Projection(actorTemplate); src != nil {
+		return nil, nil, apierror.FailedPrecondition("cannot tag a snapshot with actor-specific configuration")
 	}
 	return actor, actorTemplate, nil
 }

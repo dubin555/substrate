@@ -23,6 +23,7 @@ import (
 	"go.ate.dev/substrate/api/ateapi/v1"
 	"go.ate.dev/substrate/cmd/ateapi/internal/store"
 	"go.ate.dev/substrate/internal/resources"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestUpdateActor_ConcurrentWriteReturnsConflict(t *testing.T) {
@@ -163,4 +164,43 @@ func TestUpdateActor_DiscardsMetadataEdits(t *testing.T) {
 		func(ctx context.Context, s *Persistence) (*ateapi.Actor, error) {
 			return s.GetActor(ctx, ref)
 		})
+}
+
+func TestActorKeepsOnlyCurrentBinding(t *testing.T) {
+	ctx := t.Context()
+	p := setupPostgresPersistence(t)
+	createTestAtespace(t, p, "team")
+	a, err := p.CreateActor(ctx, &ateapi.Actor{
+		Metadata: &ateapi.ResourceMetadata{Atespace: "team", Name: "grader"},
+		Status:   &ateapi.ActorStatus{State: ateapi.ActorState_ACTOR_STATE_SUSPENDED},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkRows := func(want int) {
+		t.Helper()
+		var count int
+		if err := p.pool.QueryRow(ctx, `SELECT count(*) FROM actor_configuration_bindings
+			WHERE atespace = $1 AND actor_name = $2`, a.Metadata.Atespace, a.Metadata.Name).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		if count != want {
+			t.Errorf("stored %d bindings, want %d", count, want)
+		}
+	}
+	input := &ateapi.ConfigurationBinding{Items: []*ateapi.ConfigurationInput{{Key: "task", Inline: proto.String("first")}}}
+	first, err := p.SetBinding(ctx, a, input, store.Precondition{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.Items[0].Inline = proto.String("second")
+	second, err := p.SetBinding(ctx, a, input, store.PreconditionFrom(first))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkRows(1)
+	if _, err := p.SetBinding(ctx, a, nil, store.PreconditionFrom(second)); err != nil {
+		t.Fatal(err)
+	}
+	checkRows(0)
 }

@@ -867,3 +867,28 @@ func TestSystemInfoVolumeRefresher_APIVersionEvents(t *testing.T) {
 		}
 	}
 }
+
+func TestSystemInfoVolumeRegister_WritesActorConfiguration(t *testing.T) {
+	r := newSystemInfoVolumeRefresher(trustbundle.NewSource(nil, nil), nil)
+	dir := t.TempDir()
+	spec := &ateletpb.WorkloadSpec{
+		Volumes:       []*ateletpb.Volume{{Name: "input", SystemInfo: &ateletpb.SystemInfoVolumeSource{}}, {Name: "identity", SystemInfo: metadataVolumeSpec()}},
+		Configuration: &ateletpb.ConfigurationProjection{Volume: "input", Files: map[string]string{"nested/rules": "inspect", "empty": ""}},
+	}
+	volumes := systemInfoVolumesFor("actor", spec)
+	for _, v := range volumes {
+		v.Root = filepath.Join(dir, v.Name)
+	}
+	if _, err := r.Register("actor", resources.ActorRef{Atespace: "team", Name: "case"}, volumes); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range spec.Configuration.Files {
+		b, err := os.ReadFile(filepath.Join(dir, "input", name))
+		if err != nil || string(b) != want {
+			t.Fatalf("projection %s: %v", name, err)
+		}
+		if _, err = os.Stat(filepath.Join(dir, "identity", name)); !os.IsNotExist(err) {
+			t.Fatalf("configuration in identity volume: %v", err)
+		}
+	}
+}

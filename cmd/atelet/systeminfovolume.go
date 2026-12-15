@@ -42,10 +42,15 @@ func systemInfoVolumesFor(actorUID string, spec *ateletpb.WorkloadSpec) []*syste
 	var volumes []*systemInfoVolume
 	for _, vol := range spec.GetVolumes() {
 		if si := vol.GetSystemInfo(); si != nil {
+			var inputs map[string]string
+			if projection := spec.GetConfiguration(); projection != nil && projection.Volume == vol.Name {
+				inputs = projection.Files
+			}
 			volumes = append(volumes, &systemInfoVolume{
-				Name: vol.GetName(),
-				Root: ateletpath.SystemInfoVolumeRoot(actorUID, vol.GetName()),
-				Spec: si,
+				Configuration: inputs,
+				Name:          vol.GetName(),
+				Root:          ateletpath.SystemInfoVolumeRoot(actorUID, vol.GetName()),
+				Spec:          si,
 			})
 		}
 	}
@@ -205,15 +210,19 @@ func (r *systemInfoVolumeRefresher) write(ref resources.ActorRef, actorUID strin
 	if err != nil {
 		return fmt.Errorf("while collecting volume contents: %w", err)
 	}
+	for path, content := range v.Configuration {
+		payload[path] = []byte(content)
+	}
 	_, err = v.apply(payload)
 	return err
 }
 
 // systemInfoVolume is one system-info volume of an actor and its host root.
 type systemInfoVolume struct {
-	Name string
-	Root string
-	Spec *ateletpb.SystemInfoVolumeSource
+	Name          string
+	Root          string
+	Spec          *ateletpb.SystemInfoVolumeSource
+	Configuration map[string]string
 }
 
 // apply writes payload into the volume and reports whether any file changed.

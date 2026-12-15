@@ -22,6 +22,10 @@ import (
 
 // ConfigurationStore keeps old revisions addressable by the original UID.
 type ConfigurationStore interface {
+	CreateConfiguredActor(context.Context, *ateapi.Actor, *ateapi.ConfigurationBinding) (*ateapi.Actor, error)
+	GetBinding(context.Context, *ateapi.ObjectRef) (*ateapi.ConfigurationBinding, error)
+	SetBinding(context.Context, *ateapi.Actor, *ateapi.ConfigurationBinding, Precondition) (*ateapi.ConfigurationBinding, error)
+
 	WriteConfiguration(ctx context.Context, obj *ateapi.Configuration, create bool) (*ateapi.Configuration, error)
 	GetConfiguration(ctx context.Context, ref *ateapi.ObjectRef, revision Precondition) (*ateapi.Configuration, error)
 	DeleteConfiguration(ctx context.Context, ref *ateapi.ObjectRef, guard Precondition) (*ateapi.Configuration, error)

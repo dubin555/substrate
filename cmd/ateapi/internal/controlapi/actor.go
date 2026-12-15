@@ -47,6 +47,7 @@ const actorCredentialClockSkew = 5 * time.Minute
 func (s *RPCService) CreateActor(ctx context.Context, req *ateapi.CreateActorRequest) (created *ateapi.Actor, err error) {
 	// First scrub any fields that users are not allowed to set, then fill the
 	// defaults so validation sees the final resource state.
+	scrubBinding(req.InitialConfiguration)
 	inActor := req.Actor
 	if inActor != nil { // otherwise validation will flag it
 		scrubResourceMetadataForCreate(inActor.Metadata)
@@ -72,13 +73,17 @@ func (s *RPCService) CreateActor(ctx context.Context, req *ateapi.CreateActorReq
 	setSpanActorRefAttributes(ctx, resources.ActorRefFromActor(inActor))
 
 	// Handle the creation, including validation of the final stored object.
-	stored, err := s.impl.CreateActor(ctx, inActor)
+	stored, err := s.impl.createActor(ctx, inActor, req.InitialConfiguration)
 	setSpanActorAttributes(ctx, stored)
 
 	return stored, err
 }
 
-func (s *ServiceImpl) CreateActor(ctx context.Context, inActor *ateapi.Actor) (*ateapi.Actor, error) {
+func (s *ServiceImpl) CreateActor(ctx context.Context, actor *ateapi.Actor) (*ateapi.Actor, error) {
+	return s.createActor(ctx, actor, nil)
+}
+
+func (s *ServiceImpl) createActor(ctx context.Context, inActor *ateapi.Actor, initial *ateapi.ConfigurationBinding) (*ateapi.Actor, error) {
 	// Check that the referenced ActorTemplate exists.
 	// FIXME: This is not atomic and it is not a guarantee that the template
 	// will still exist later.  Checking it here produces a nice error UX, but
@@ -114,6 +119,19 @@ func (s *ServiceImpl) CreateActor(ctx context.Context, inActor *ateapi.Actor) (*
 	atespace := inActor.GetMetadata().GetAtespace()
 	name := inActor.GetMetadata().GetName()
 
+	if _, src := apivalidation.Projection(template); src != nil {
+		if !s.gates.IsEnabledFor(ctx, preview.GateActorConfiguration) {
+			return nil, apierror.FailedPrecondition("creating this actor requires ActorConfiguration")
+		}
+		if sourceTag != nil {
+			return nil, apierror.FailedPrecondition("actor configuration does not support tag clones")
+		}
+	}
+	if initial != nil {
+		if _, err := resolveInputs(ctx, s.store.Configurations(), atespace, template, initial); err != nil {
+			return nil, err
+		}
+	}
 	// Volume creation is completed asynchronously after the actor is recorded.
 	var initVols []*ateapi.ActorExternalVolume
 	if templateHasExternalVolumes(template) {
@@ -157,7 +175,15 @@ func (s *ServiceImpl) CreateActor(ctx context.Context, inActor *ateapi.Actor) (*
 	}
 
 	// Save the data in the storage layer.
-	stored, err := s.store.CreateActor(ctx, outActor)
+	var stored *ateapi.Actor
+	if initial != nil {
+		stored, err = s.store.Configurations().CreateConfiguredActor(ctx, outActor, initial)
+		if err != nil && !errors.Is(err, store.ErrAlreadyExists) {
+			return nil, configError(err)
+		}
+	} else {
+		stored, err = s.store.CreateActor(ctx, outActor)
+	}
 	if err != nil {
 		if errors.Is(err, store.ErrAlreadyExists) {
 			return nil, apierror.AlreadyExists("Actor %s already exists", name).WithCause(err)
@@ -359,6 +385,11 @@ func (s *ServiceImpl) validatedActorMutation(ctx context.Context, mutate func(*a
 			newTemplate, err := resolveActorTemplate(ctx, s.store, newVal)
 			if err != nil {
 				return err
+			}
+			if _, src := apivalidation.Projection(newTemplate); src != nil {
+				if !s.gates.IsEnabledFor(ctx, preview.GateActorConfiguration) {
+					return apierror.FailedPrecondition("template requires ActorConfiguration")
+				}
 			}
 			if err := s.validateSnapshotLocationUnchanged(oldVal, newTemplate); err != nil {
 				return err

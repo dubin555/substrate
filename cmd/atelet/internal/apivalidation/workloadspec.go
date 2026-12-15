@@ -21,6 +21,7 @@ package apivalidation
 
 import (
 	"context"
+	"go.ate.dev/substrate/internal/actorconfig"
 
 	"go.ate.dev/substrate/internal/proto/ateletpb"
 	"go.ate.dev/substrate/internal/resources"
@@ -39,6 +40,20 @@ func ValidateCustom_WorkloadSpec(_ context.Context, _ operation.Operation, fldPa
 		declared.Insert(vol.GetName())
 	}
 	var errs field.ErrorList
+	if projection := value.GetConfiguration(); projection != nil {
+		var dedicated bool
+		for _, v := range value.Volumes {
+			if v.GetName() == projection.Volume && v.GetSystemInfo() != nil && len(v.SystemInfo.DataSources) == 0 {
+				dedicated = true
+			}
+		}
+		if !dedicated {
+			errs = append(errs, field.Invalid(fldPath.Child("configuration", "volume"), projection.Volume, "needs a dedicated SystemInfo volume"))
+		}
+		if err := actorconfig.ValidateFiles(projection.Files); err != nil {
+			errs = append(errs, field.Invalid(fldPath.Child("configuration", "files"), field.OmitValueType{}, err.Error()))
+		}
+	}
 	for i, ctr := range value.GetContainers() {
 		for j, mount := range ctr.GetVolumeMounts() {
 			name := mount.GetName()

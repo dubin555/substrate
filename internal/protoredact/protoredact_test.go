@@ -405,6 +405,8 @@ func isDebugRedact(fd protoreflect.FieldDescriptor) bool {
 func TestDebugRedactFieldsArePinned(t *testing.T) {
 	want := map[string]bool{
 		"substrate.ateapi.v1.Configuration.data":                     true,
+		"substrate.ateapi.v1.ConfigurationInput.inline":              true,
+		"atelet.ConfigurationProjection.files":                       true,
 		"substrate.ateapi.v1.EnvVar.value":                           true,
 		"substrate.ateapi.v1.MintActorJwtResponse.actor_jwt":         true,
 		"substrate.ateapi.v1.MintWorkerActorJwtResponse.actor_jwt":   true,
