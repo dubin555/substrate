@@ -199,6 +199,8 @@ viewer, and a global role holds the same role in every atespace. So
 | `GetConfiguration`, `QueryConfigurationHistory` | `can_list_configurations`, the atespace | Atespace viewer |
 | `ListConfigurations` | `can_list_configurations`, the requested atespace or global | Viewer in that scope |
 | `CreateConfiguration`, `UpdateConfiguration`, `DeleteConfiguration` | `can_manage_configurations`, the atespace | Atespace editor |
+| `InspectActorConfiguration` | `can_list_configurations`, the actor's atespace | Atespace viewer |
+| `ConfigureActor` | `can_manage_configurations`, the actor's atespace | Atespace editor |
 
 ### Actor templates and actors
 

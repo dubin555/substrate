@@ -57,6 +57,8 @@ const (
 	Control_DeleteConfiguration_FullMethodName                 = "/substrate.ateapi.v1.Control/DeleteConfiguration"
 	Control_ListConfigurations_FullMethodName                  = "/substrate.ateapi.v1.Control/ListConfigurations"
 	Control_QueryConfigurationHistory_FullMethodName           = "/substrate.ateapi.v1.Control/QueryConfigurationHistory"
+	Control_ConfigureActor_FullMethodName                      = "/substrate.ateapi.v1.Control/ConfigureActor"
+	Control_InspectActorConfiguration_FullMethodName           = "/substrate.ateapi.v1.Control/InspectActorConfiguration"
 	Control_GetExternalVolume_FullMethodName                   = "/substrate.ateapi.v1.Control/GetExternalVolume"
 	Control_ListExternalVolumes_FullMethodName                 = "/substrate.ateapi.v1.Control/ListExternalVolumes"
 	Control_ListUsableExternalVolumes_FullMethodName           = "/substrate.ateapi.v1.Control/ListUsableExternalVolumes"
@@ -173,6 +175,10 @@ type ControlClient interface {
 	ListConfigurations(ctx context.Context, in *ListConfigurationsRequest, opts ...grpc.CallOption) (*ListConfigurationsResponse, error)
 	// Read a revision or page through retained version numbers.
 	QueryConfigurationHistory(ctx context.Context, in *QueryConfigurationHistoryRequest, opts ...grpc.CallOption) (*QueryConfigurationHistoryResponse, error)
+	// Set or clear the inputs of a suspended actor.
+	ConfigureActor(ctx context.Context, in *ConfigureActorRequest, opts ...grpc.CallOption) (*ConfigureActorResponse, error)
+	// Read the inputs bound to an actor.
+	InspectActorConfiguration(ctx context.Context, in *InspectActorConfigurationRequest, opts ...grpc.CallOption) (*InspectActorConfigurationResponse, error)
 	// Get an ExternalVolume.
 	GetExternalVolume(ctx context.Context, in *GetExternalVolumeRequest, opts ...grpc.CallOption) (*ExternalVolume, error)
 	// List ExternalVolumes.
@@ -521,6 +527,26 @@ func (c *controlClient) QueryConfigurationHistory(ctx context.Context, in *Query
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(QueryConfigurationHistoryResponse)
 	err := c.cc.Invoke(ctx, Control_QueryConfigurationHistory_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *controlClient) ConfigureActor(ctx context.Context, in *ConfigureActorRequest, opts ...grpc.CallOption) (*ConfigureActorResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConfigureActorResponse)
+	err := c.cc.Invoke(ctx, Control_ConfigureActor_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *controlClient) InspectActorConfiguration(ctx context.Context, in *InspectActorConfigurationRequest, opts ...grpc.CallOption) (*InspectActorConfigurationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(InspectActorConfigurationResponse)
+	err := c.cc.Invoke(ctx, Control_InspectActorConfiguration_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1010,6 +1036,10 @@ type ControlServer interface {
 	ListConfigurations(context.Context, *ListConfigurationsRequest) (*ListConfigurationsResponse, error)
 	// Read a revision or page through retained version numbers.
 	QueryConfigurationHistory(context.Context, *QueryConfigurationHistoryRequest) (*QueryConfigurationHistoryResponse, error)
+	// Set or clear the inputs of a suspended actor.
+	ConfigureActor(context.Context, *ConfigureActorRequest) (*ConfigureActorResponse, error)
+	// Read the inputs bound to an actor.
+	InspectActorConfiguration(context.Context, *InspectActorConfigurationRequest) (*InspectActorConfigurationResponse, error)
 	// Get an ExternalVolume.
 	GetExternalVolume(context.Context, *GetExternalVolumeRequest) (*ExternalVolume, error)
 	// List ExternalVolumes.
@@ -1195,6 +1225,12 @@ func (UnimplementedControlServer) ListConfigurations(context.Context, *ListConfi
 }
 func (UnimplementedControlServer) QueryConfigurationHistory(context.Context, *QueryConfigurationHistoryRequest) (*QueryConfigurationHistoryResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method QueryConfigurationHistory not implemented")
+}
+func (UnimplementedControlServer) ConfigureActor(context.Context, *ConfigureActorRequest) (*ConfigureActorResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConfigureActor not implemented")
+}
+func (UnimplementedControlServer) InspectActorConfiguration(context.Context, *InspectActorConfigurationRequest) (*InspectActorConfigurationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method InspectActorConfiguration not implemented")
 }
 func (UnimplementedControlServer) GetExternalVolume(context.Context, *GetExternalVolumeRequest) (*ExternalVolume, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetExternalVolume not implemented")
@@ -1768,6 +1804,42 @@ func _Control_QueryConfigurationHistory_Handler(srv interface{}, ctx context.Con
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ControlServer).QueryConfigurationHistory(ctx, req.(*QueryConfigurationHistoryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Control_ConfigureActor_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfigureActorRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ControlServer).ConfigureActor(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Control_ConfigureActor_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ControlServer).ConfigureActor(ctx, req.(*ConfigureActorRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Control_InspectActorConfiguration_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(InspectActorConfigurationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ControlServer).InspectActorConfiguration(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Control_InspectActorConfiguration_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ControlServer).InspectActorConfiguration(ctx, req.(*InspectActorConfigurationRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2612,6 +2684,14 @@ var Control_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "QueryConfigurationHistory",
 			Handler:    _Control_QueryConfigurationHistory_Handler,
+		},
+		{
+			MethodName: "ConfigureActor",
+			Handler:    _Control_ConfigureActor_Handler,
+		},
+		{
+			MethodName: "InspectActorConfiguration",
+			Handler:    _Control_InspectActorConfiguration_Handler,
 		},
 		{
 			MethodName: "GetExternalVolume",

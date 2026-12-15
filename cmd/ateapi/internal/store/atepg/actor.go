@@ -27,6 +27,10 @@ import (
 )
 
 func (p *Persistence) CreateActor(ctx context.Context, actor *ateapi.Actor) (*ateapi.Actor, error) {
+	return createActor(ctx, p.pool, actor)
+}
+
+func createActor(ctx context.Context, q querier, actor *ateapi.Actor) (*ateapi.Actor, error) {
 	atespace := actor.GetMetadata().GetAtespace()
 	name := actor.GetMetadata().GetName()
 
@@ -45,7 +49,7 @@ func (p *Persistence) CreateActor(ctx context.Context, actor *ateapi.Actor) (*at
 		return nil, fmt.Errorf("marshaling actor: %w", err)
 	}
 
-	_, err = p.pool.Exec(ctx, `
+	_, err = q.Exec(ctx, `
 		INSERT INTO actors (atespace, name, uid, version, proto)
 		VALUES ($1, $2, $3, $4, $5)`,
 		atespace, name, dbActor.GetMetadata().GetUid(), dbActor.GetMetadata().GetVersion(), protoBytes)

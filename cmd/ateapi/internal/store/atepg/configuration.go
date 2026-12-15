@@ -147,6 +147,9 @@ func (p *Persistence) DeleteConfiguration(ctx context.Context, ref *ateapi.Objec
 	removed, err := p.pool.Exec(ctx, `
 		DELETE FROM configuration_heads WHERE atespace=$1 AND name=$2 AND uid=$3 AND version=$4`,
 		ref.Atespace, ref.Name, obj.Metadata.Uid, obj.Metadata.Version)
+	if isForeignKeyViolation(err) {
+		return nil, store.ErrFailedPrecondition
+	}
 	if err != nil {
 		return nil, err
 	}

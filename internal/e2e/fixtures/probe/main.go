@@ -23,6 +23,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -768,6 +769,26 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
+	// Read before listening so the test catches a late projection.
+	if dir := os.Getenv("PROBE_CONFIG_DIR"); dir != "" {
+		// A cold start generates a new marker. A memory restore keeps it.
+		startup := map[string]string{"boot": rand.Text()}
+		for _, name := range []string{"task", "rules"} {
+			path := dir + "/" + name
+			b, err := os.ReadFile(path)
+			if err != nil {
+				log.Fatal(err)
+			}
+			if f, err := os.OpenFile(path, os.O_WRONLY, 0); err == nil {
+				f.Close()
+				log.Fatal("configuration is writable")
+			} else if !errors.Is(err, syscall.EROFS) {
+				log.Fatalf("expected a read-only mount for %s: %v", path, err)
+			}
+			startup[name] = string(b)
+		}
+		mux.HandleFunc("GET /startup", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, startup) })
+	}
 	mux.HandleFunc("/whoami", whoami)
 	mux.HandleFunc("/fetch", fetch)
 	mux.HandleFunc("/netinfo", netinfo)

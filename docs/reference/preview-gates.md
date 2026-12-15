@@ -38,7 +38,7 @@ Using a gated feature in the Control API requires enabling the gate on the serve
 
 ### `ActorConfiguration`
 
-Stores versioned, non-secret settings in an atespace.
+Projects versioned, non-secret settings into read-only SystemInfo volumes.
 
 - Enable: `--preview=ActorConfiguration` on the server and client opt-in (`kubectl ate --preview` or `Ate-Preview-Allowed: true`).
 - Version: introduced in v1.2 (off by default).

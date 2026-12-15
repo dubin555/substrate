@@ -102,7 +102,7 @@ var realGates = map[Gate]GateInfo{
 	GateActorConfiguration: {
 		IntroducedIn: "v1.2",
 		ClientOptIn:  true,
-		Description:  "Stores versioned, non-secret settings in an atespace.",
+		Description:  "Projects versioned, non-secret settings into read-only SystemInfo volumes.",
 		Docs:         []DocLink{{Title: "Actor configuration", Path: "api-guide.md#configurations"}},
 	},
 	GateActorIPv6: {

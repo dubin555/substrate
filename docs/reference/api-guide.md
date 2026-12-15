@@ -280,6 +280,68 @@ the name creates a distinct UID. Use `QueryConfigurationHistory` with the
 original name and UID to page through versions or supply a version to
 read that revision. A recreated atespace cannot read the old history.
 
+#### Bind configuration files to an actor
+
+Declare a dedicated SystemInfo volume with an `actorConfig` source on
+the template. Each item maps one input key to a relative file path.
+Disable golden snapshots and mount the volume in each container that
+needs the files.
+
+```yaml
+volumes:
+- name: settings
+  systemInfo:
+    dataSources:
+    - actorConfig:
+        items:
+        - {key: rules, path: rules.json}
+        - {key: task, path: task.txt}
+```
+
+Supply the inputs in `CreateActor.initialConfiguration`. If any input
+is invalid, the API rejects the request without creating the actor.
+
+```yaml
+initialConfiguration:
+  items:
+  - key: rules
+    reference:
+      configuration: {atespace: team, name: rubric}
+      configurationUid: <configuration-uid>
+      version: 1
+      key: rules
+  - key: task
+    inline: "Evaluate case 7"
+```
+
+For each key, supply the file contents directly or specify a configuration
+in the actor's atespace, its UID, the version number and the data key.
+In the example above, the actor keeps reading version 1 of `rubric` even
+after version 2 is published. A configuration cannot be deleted while an
+actor references it.
+
+A binding can supply up to 16 files and 16 KiB in total. Use relative
+paths up to 255 bytes with at most 16 segments of up to 250 bytes each.
+
+Use `InspectActorConfiguration` to read the binding. `GetActor` omits its
+contents. To bind later, call `ConfigureActor` with the actor reference,
+`options.actorUid` and `binding`. To replace or clear a binding, also supply
+`options.bindingUid` and `options.bindingVersion`. To clear it, set
+`clear: true` and omit `binding`. If the template declares `actorConfig`,
+the actor needs a binding to start. The node agent (atelet) writes the
+files before starting or restoring the workload.
+
+Each actor has at most one binding. Replacing it keeps the UID and
+increments the version. Clearing it removes the binding and its references.
+A new binding gets a new UID and starts at version 1. PostgreSQL keeps
+only the current binding and all versions of each named configuration.
+
+You can change a binding only while the actor is suspended and has no
+retained memory snapshot. A restored process could still use the old
+settings. The API rejects tag creation when the actor's current template
+declares `actorConfig`. Actors created from these templates cannot use
+a tag as their starting snapshot.
+
 ### SystemInfo Volumes
 
 To deliver identity information, including credentials, to a running actor, you can use a SystemInfo volume. Define it in `volumes`, and mount it into each container that needs it.

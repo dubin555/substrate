@@ -215,6 +215,12 @@ var defaultRPCPermissions = map[string]rpcRule{
 	ateapi.Control_DeleteConfiguration_FullMethodName: rule(checksOf(func(r *ateapi.DeleteConfigurationRequest) ([]check, field.ErrorList) {
 		return onAtespace(RelationCanManageConfigurations, r.GetConfiguration().GetAtespace(), field.NewPath("configuration", "atespace"))
 	})),
+	ateapi.Control_ConfigureActor_FullMethodName: rule(checksOf(func(r *ateapi.ConfigureActorRequest) ([]check, field.ErrorList) {
+		return onAtespace(RelationCanManageConfigurations, r.GetActor().GetAtespace(), field.NewPath("actor", "atespace"))
+	})),
+	ateapi.Control_InspectActorConfiguration_FullMethodName: rule(checksOf(func(r *ateapi.InspectActorConfigurationRequest) ([]check, field.ErrorList) {
+		return onAtespace(RelationCanListConfigurations, r.GetActor().GetAtespace(), field.NewPath("actor", "atespace"))
+	})),
 	ateapi.Control_ListConfigurations_FullMethodName: rule(checksOf(func(r *ateapi.ListConfigurationsRequest) ([]check, field.ErrorList) {
 		return onAtespaceOrGlobal(RelationCanListConfigurations, r.GetAtespace(), field.NewPath("atespace"))
 	})),

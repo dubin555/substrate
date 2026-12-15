@@ -119,7 +119,7 @@ func NewRPCService(
 // the control API and nothing more.
 type serviceStore interface {
 	Configurations() store.ConfigurationStore
-	CreateActor(ctx context.Context, actor *ateapi.Actor) (*ateapi.Actor, error)
+	createActor(ctx context.Context, actor *ateapi.Actor, initial *ateapi.ConfigurationBinding) (*ateapi.Actor, error)
 	GetActor(ctx context.Context, actorRef resources.ActorRef) (*ateapi.Actor, error)
 	UpdateActor(ctx context.Context, actorRef resources.ActorRef, precondition store.Precondition, mutate func(toUpdate *ateapi.Actor) error) (*ateapi.Actor, error)
 	ListActors(ctx context.Context, atespace string, opts store.ListOptions) (store.ListResponse[*ateapi.Actor], error)

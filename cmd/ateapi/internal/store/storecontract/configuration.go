@@ -22,6 +22,7 @@ import (
 
 	"go.ate.dev/substrate/api/ateapi/v1"
 	"go.ate.dev/substrate/cmd/ateapi/internal/store"
+	"go.ate.dev/substrate/internal/resources"
 )
 
 func testConfiguration(t *testing.T, s store.Interface) {
@@ -78,5 +79,96 @@ func testConfiguration(t *testing.T, s store.Interface) {
 	mustCreateAtespace(t, s, space)
 	if _, err = c.GetConfiguration(ctx, ref, store.PreconditionFrom(first)); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("recreated atespace inherited data: %v", err)
+	}
+}
+
+// Actor creation and the first binding either both succeed or neither does.
+func testActorBinding(t *testing.T, s store.Interface) {
+	ctx := t.Context()
+	c := s.Configurations()
+	mustCreateAtespace(t, s, "team")
+	actor := newTestSuspendedActor("team", "case-a")
+	ref := resources.ActorRefFromActor(actor)
+	source := &ateapi.ObjectRef{Atespace: "team", Name: "tools"}
+	cfg, err := c.WriteConfiguration(ctx, &ateapi.Configuration{Metadata: &ateapi.ResourceMetadata{Atespace: "team", Name: "tools"}, Data: map[string]string{"list": "inspect"}}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := &ateapi.ConfigurationReference{Configuration: source, Key: "list", ConfigurationUid: "stale", Version: cfg.Metadata.Version}
+	binding := &ateapi.ConfigurationBinding{Items: []*ateapi.ConfigurationInput{{Key: "tools", Reference: input}}}
+	if _, err := c.CreateConfiguredActor(ctx, actor, binding); !errors.Is(err, store.ErrUIDConflict) {
+		t.Fatalf("stale source: %v", err)
+	}
+	if _, err := s.GetActor(ctx, ref); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("actor persisted on failed bind: %v", err)
+	}
+	input.ConfigurationUid = cfg.Metadata.Uid
+	created, err := c.CreateConfiguredActor(ctx, actor, binding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.GetBinding(ctx, ref.ToObjectRef())
+	if err != nil || got.ActorUid != created.Metadata.Uid {
+		t.Fatalf("binding: %v", err)
+	}
+	if _, err := c.SetBinding(ctx, created, binding, store.Precondition{}); !errors.Is(err, store.ErrAlreadyExists) {
+		t.Fatalf("blind replacement: %v", err)
+	}
+	stale := proto.CloneOf(binding)
+	stale.Items[0].Reference.ConfigurationUid = "stale"
+	if _, err := c.SetBinding(ctx, created, stale, store.PreconditionFrom(got)); !errors.Is(err, store.ErrUIDConflict) {
+		t.Fatalf("replace with stale source: %v", err)
+	}
+	if current, err := c.GetBinding(ctx, ref.ToObjectRef()); err != nil || !proto.Equal(current, got) {
+		t.Fatalf("failed replacement changed the binding: %v", err)
+	}
+	if _, err := c.DeleteConfiguration(ctx, source, store.Precondition{}); !errors.Is(err, store.ErrFailedPrecondition) {
+		t.Fatalf("deleted bound source: %v", err)
+	}
+	changed := &ateapi.ConfigurationBinding{Items: []*ateapi.ConfigurationInput{{Key: "tools", Inline: proto.String("local")}}}
+	updated, err := c.SetBinding(ctx, created, changed, store.PreconditionFrom(got))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Metadata.Uid != got.Metadata.Uid || updated.Metadata.Version != got.Metadata.Version+1 {
+		t.Fatal("replacement must keep the binding UID and advance its version")
+	}
+	if current, err := c.GetBinding(ctx, ref.ToObjectRef()); err != nil || !proto.Equal(current, updated) {
+		t.Fatalf("reading replacement: %v", err)
+	}
+	if _, err = c.SetBinding(ctx, created, nil, store.PreconditionFrom(got)); !errors.Is(err, store.ErrVersionConflict) {
+		t.Fatalf("stale clear: %v", err)
+	}
+	if _, err = c.DeleteConfiguration(ctx, source, store.Precondition{}); err != nil {
+		t.Fatalf("replacement left a reference: %v", err)
+	}
+	cfg.Metadata = &ateapi.ResourceMetadata{Atespace: source.Atespace, Name: source.Name}
+	cfg, err = c.WriteConfiguration(ctx, cfg, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.ConfigurationUid = cfg.Metadata.Uid
+	input.Version = cfg.Metadata.Version
+	if _, err = c.SetBinding(ctx, created, nil, store.PreconditionFrom(updated)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.GetBinding(ctx, ref.ToObjectRef()); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("read after clear: %v", err)
+	}
+	rebound, err := c.SetBinding(ctx, created, binding, store.Precondition{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rebound.Metadata.Uid == got.Metadata.Uid || rebound.Metadata.Version != 1 {
+		t.Fatal("rebinding must start at version 1 with a new UID")
+	}
+	if _, err := c.SetBinding(ctx, created, nil, store.PreconditionFrom(got)); !errors.Is(err, store.ErrUIDConflict) {
+		t.Fatalf("stale clear after rebinding: %v", err)
+	}
+	if _, err := c.SetBinding(ctx, created, nil, store.PreconditionFrom(rebound)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.DeleteConfiguration(ctx, source, store.Precondition{}); err != nil {
+		t.Fatalf("clear left a reference: %v", err)
 	}
 }
